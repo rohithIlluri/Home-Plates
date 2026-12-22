@@ -81,7 +81,30 @@ export async function getActiveListings({ max = 20, category, maxPrice }: { max?
   constraints.push(orderBy("createdAt", "desc"), limit(max));
   const q = query(col, ...constraints);
   const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) } as ListingItem));
+  const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) } as ListingItem));
+  // Join producer ratings
+  const producerIds = Array.from(new Set(items.map((i) => i.producerId).filter(Boolean)));
+  const ratingsMap = await fetchProducerRatings(producerIds);
+  return items.map((it) => ({
+    ...it,
+    ...(ratingsMap[it.producerId] || {}),
+  }) as ListingItem & { averageRating?: number; totalReviews?: number });
+}
+
+export async function getActiveListingsByProducer({ producerId, max = 24 }: { producerId: string; max?: number }): Promise<(ListingItem & { averageRating?: number; totalReviews?: number })[]> {
+  const db = getDb();
+  const col = collection(db, "listings");
+  const constraints: QueryConstraint[] = [
+    where("status", "==", "active"),
+    where("producerId", "==", producerId),
+    orderBy("createdAt", "desc"),
+    limit(max),
+  ];
+  const q = query(col, ...constraints);
+  const snap = await getDocs(q);
+  const items = snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) } as ListingItem));
+  const ratingsMap = await fetchProducerRatings([producerId]);
+  return items.map((it) => ({ ...it, ...(ratingsMap[it.producerId] || {}) }));
 }
 
 export async function getListingById(id: string): Promise<ListingItem | null> {
@@ -89,13 +112,37 @@ export async function getListingById(id: string): Promise<ListingItem | null> {
   const ref = doc(db, "listings", id);
   const snap = await getDoc(ref);
   if (!snap.exists()) return null;
-  return { id: snap.id, ...(snap.data() as object) } as ListingItem;
+  const base = { id: snap.id, ...(snap.data() as object) } as ListingItem;
+  // Join producer ratings
+  const ratingsMap = await fetchProducerRatings([base.producerId]);
+  return { ...base, ...(ratingsMap[base.producerId] || {}) } as ListingItem & { averageRating?: number; totalReviews?: number };
 }
 
 export async function markListingSold(id: string) {
   const db = getDb();
   const ref = doc(db, "listings", id);
   await updateDoc(ref, { status: "sold", updatedAt: serverTimestamp() });
+}
+
+async function fetchProducerRatings(producerIds: string[]): Promise<Record<string, { averageRating?: number; totalReviews?: number }>> {
+  const db = getDb();
+  const entries = await Promise.all(
+    producerIds.map(async (pid) => {
+      try {
+        const uref = doc(db, "users", pid);
+        const usnap = await getDoc(uref);
+        if (!usnap.exists()) return [pid, {}] as const;
+        const data = usnap.data() as any;
+        const prof = data?.producerProfile || {};
+        const avg = typeof prof.averageRating === "number" ? prof.averageRating : undefined;
+        const total = typeof prof.totalReviews === "number" ? prof.totalReviews : undefined;
+        return [pid, { averageRating: avg, totalReviews: total }] as const;
+      } catch {
+        return [pid, {}] as const;
+      }
+    })
+  );
+  return Object.fromEntries(entries);
 }
 
 

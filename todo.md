@@ -1,179 +1,164 @@
-## PlateShare — TODO & Progress
+## PlateShare — Mobile‑First UI Plan & TODO
 
-Version 1.0 • Date: September 9, 2025
+Version 1.1 • Date: September 11, 2025
 
 ### Vision
-- Create a trusted, hyper-local marketplace connecting home cooks and neighbors.
-
-### Mission
-- Empower Producers to share/sell surplus food; give Consumers convenient access to diverse homemade meals.
+- Build a trusted, hyper‑local food marketplace with a fast, delightful mobile experience.
 
 ---
 
-## Now / Next / Later
+## Information Architecture & Routes (current and planned)
 
-### Now
-- [x] Initialize Firebase (Auth, Firestore, Storage) configs and env setup
-- [x] Implement Email/Password auth (sign up/in, reset)
-- [x] Add Google sign-in (Apple optional later if macOS/iOS focus)
-- [x] Basic user profile: displayName, photoURL, location placeholder
-- [x] Location capture prompt (zip input + browser geolocation fallback)
+- `/` → Landing/redirect. If authed → `/dashboard`; else → `/login`.
+- `/login` → Sign in; Google + Email/PW.
+- `/signup` → Create account; Google + Email/PW.
+- `/onboarding/location` → Zip/city + optional geolocation. Required before app use.
+- `/dashboard` → Consumer feed: listings near user with filters.
+- `/listings/new` → Producer create listing.
+- `/listings/[id]` → Listing details; contact producer CTA (auth required to chat).
+- `/chat` (planned) → Conversations list.
+- `/chat/[id]` (planned) → Conversation thread for a listing.
 
-### Next
-- [x] Producer listing CRUD (title, description, price, qty, photos, category, pickup)
-- [x] Mark listing status: active → sold → deleted
-- [x] Consumer feed sorted by proximity & freshness
-- [x] Basic filters: category, max price
-- [x] Listing detail page
-- [x] In-app messaging MVP (real-time chat)
-- [x] Community guidelines, ToS, safety pages
-
-### Later
-- [x] Ratings & reviews (two-way)
-- [x] Stripe Connect (payments, payouts, fees)
-- [x] Enhanced profiles, order history
-- [x] Reporting & moderation + admin review tools
-- [x] Notifications (push/email)
-- [x] Saved searches, favorites, alerts
-- [x] Producer analytics, scheduling
+Access policy
+- Public: `/`, `/login`, `/signup`, `/listings/[id]` (view only)
+- Protected (auth): `/dashboard`, `/listings/new`, `/chat`, `/chat/[id]`
+- Onboarding gate: After auth, if no location → force `/onboarding/location`
 
 ---
 
-## Phase 1: MVP — “The Connection Engine”
+## Navigation
 
-### Project Setup
-- [x] Confirm Next.js app routing structure and minimal UI baseline [[memory:7330410]]
-- [x] Install Tailwind CSS & configure `src/app/globals.css`
-- [x] Add `.env.local` with Firebase keys (Auth, Firestore, Storage)
-- [x] Set up Firebase Web SDK client in a single `lib/firebase.ts`
-- [x] Define shared types for `User`, `Listing`, `ChatMessage`
-
-### Authentication
-- [x] Email/Password sign-up/in/out
-- [x] Google sign-in
-- [x] User doc bootstrap on first login (create `users/{uid}`)
-- [x] Profile edit (name, photo)
-
-### Geolocation
-- [x] Onboarding prompt: zip code input + optional geolocation
-- [x] Store city/zip (no precise address)
-- [x] Generate and store geohash for queries
-
-### Producer Features
-- [x] Create listing form (title, description, price, qty, category, pickup)
-- [x] Upload images to Firebase Storage; store `imageUrls`
-- [x] Producer can view/edit/delete own active listings
-- [x] Mark listing as “Sold”
-
-### Consumer Features
-- [x] Feed of active listings (sort by proximity and freshness)
-- [x] Filters: category, max price
-- [x] Listing detail page (producer info, pickup details)
-
-### In-App Messaging (MVP)
-- [x] Real-time chat between Consumer and Producer (per listing)
-- [x] Typing/seen optional post-MVP
-
-### Trust & Safety (Basic)
-- [x] Community Guidelines page
-- [x] ToS with explicit P2P/liability language
-- [x] Food safety guide for Producers
-
-### Deployment
-- [x] Vercel project linked; environment variables configured
-- [x] Preview deployments & basic checks
-
-### QA & Alpha Launch
-- [x] E2E test core flows (auth, listing, feed, chat)
-- [x] Fix critical bugs; perf pass
-- [x] Soft launch in target area with recruited Producers
+- Mobile (primary): Bottom nav with 4 tabs: Home (feed), New, Messages, Profile.
+- Desktop (progressive): Sticky left nav; content max‑width container.
+- Header: Compact with logo and auth/user avatar. Hide bottom nav on auth/onboarding screens.
 
 ---
 
-## Phase 2: Monetization & Trust
-- [x] Ratings & reviews (aggregate on profiles & listings)
-- [x] Stripe Connect: accounts, charges, payouts, fees
-- [x] Enhanced profiles (bio, past dishes, average rating)
-- [x] Consumer order history
-- [x] Reporting flows and admin review dashboard
+## Design System (Tailwind‑first)
+
+- Colors (CSS vars in `globals.css`)
+  - Primary: emerald 600/700; Accent: amber 500; Surface: neutral 50/900
+  - Semantic: success (green), warning (amber), danger (rose)
+- Type
+  - Inter or system‑ui; sizes: xs, sm, base, lg, xl, 2xl (mobile), +1 step on md+
+- Spacing & Radius
+  - 4‑pt grid; radii: md (8px), lg (12px), full for chips/avatars
+- Elevation
+  - Soft shadows for cards; focus rings with `focus-visible` only
+- Components (use existing primitives in `src/components/ui`)
+  - Buttons, Inputs, Select, Tabs, Modal, Card, Skeleton, Spinner, Tooltip
 
 ---
 
-## Phase 3: Growth & Engagement
-- [x] Notifications (new messages, confirmations, new listings from favorites)
-- [x] Advanced discovery: saved searches, alerts, favorites
-- [x] Producer analytics (views, earnings)
-- [x] Schedule listings in advance
-- [x] Community features (social sharing, featured chefs)
+## Auth Flow (client‑side, Firebase)
+
+States
+- Logged out → `/login` or `/signup`
+- Logged in without location → `/onboarding/location`
+- Logged in with location → app routes; default `/dashboard`
+
+Guards & redirects
+- Use `AuthGate` to protect: `/dashboard`, `/listings/new`, `/chat/*`
+- After login/signup success:
+  - If user lacks location → push `/onboarding/location`
+  - Else → push previous intent or `/dashboard`
+- Listing detail: show full details publicly; CTA to message requires auth
 
 ---
 
-## Data Models (Firestore)
+## Screen Specs (mobile‑first)
 
-### users
-- uid, displayName, email, photoURL
-- location: zipCode, city, geohash
-- producerProfile: averageRating, totalReviews, bio
-- createdAt
+### Login `/login`
+- Fields: email, password. Buttons: Sign in, Continue with Google. Link: Sign up.
+- Error states: invalid creds, network. Loading state: `Spinner` in button.
+- Success → redirect guard (see Auth Flow).
 
-### listings
-- listingId, producerId, producerName, producerPhotoURL
-- title, description, price, quantity, category, imageUrls
-- pickupDetails, status (active|sold|deleted)
-- location: zipCode, geohash
-- createdAt, updatedAt
+### Signup `/signup`
+- Fields: name, email, password (min length), terms checkbox.
+- Google path should still collect name if missing. Success → onboarding guard.
 
-### chats
-- chatId, listingId, participants [consumer_uid, producer_uid]
-- messages: [{ senderId, text, timestamp }]
+### Onboarding: Location `/onboarding/location`
+- Inputs: zip or city; optional "Use current location" (geolocation prompt).
+- Store zip/city + geohash. CTA: Continue → `/dashboard`.
 
-### Tasks
-- [x] Finalize types/interfaces and collection paths
-- [x] Implement Firestore Security Rules v2 for least privilege
-- [x] Add composite indexes for queries (proximity + freshness + category/price)
+### Dashboard `/dashboard`
+- Sections: search input, filter chips (category, max price), listing feed.
+- Card: photo, title, price, distance, time posted, producer avatar.
+- Empty state if no nearby results; suggest relaxing filters or sharing location.
+- Loading: `Skeleton` cards; pagination or infinite scroll.
 
----
+### New Listing `/listings/new`
+- Steps: photos (ImageUploader), basic info (title, description, price, qty), category, pickup window.
+- Validation: required fields; price > 0. Draft autosave (optional later).
+- Success → listing detail with toast.
 
-## Backend & Realtime
-- [x] NestJS service skeleton (if needed beyond client-driven Firebase)
-- [x] WebSocket gateway (or rely on Firestore realtime where sufficient)
-- [x] Consider Cloud Run deployment for NestJS (post-MVP)
+### Listing Detail `/listings/[id]`
+- Gallery, title, price, description, producer card, pickup details, map chip (optional later).
+- Actions: Message producer (auth), Share, Report.
+- Related listings section (same producer or nearby).
 
----
-
-## Infra & DevEx
-- [x] Linting/formatting CI checks
-- [x] Preview environments (Vercel)
-- [x] Error monitoring (Sentry) & basic logging
-- [x] Analytics (Plausible/GA4) for funnel: visit → signup → listing → chat
+### Messages (planned) `/chat`, `/chat/[id]`
+- List: recent conversations with last message, unread badge.
+- Thread: bubble UI, input box, send, image attach (later).
+- Typing/seen later; MVP is realtime text.
 
 ---
 
-## Decision Log (lightweight)
-- 2025-09-09: Use Firebase Auth/Firestore/Storage for MVP to ship faster; NestJS optional.
-- 2025-09-09: Payments out-of-scope for MVP; revisit in Phase 2 (Stripe Connect).
-- 2025-09-09: Store coarse location (zip/city + geohash), no precise addresses.
+## Loading, Error, and Offline
+
+- Use `Skeleton` for feed cards and detail sections.
+- Top‑level error boundary: friendly retry UI.
+- Optimistic UI on create listing and sending message.
+- Graceful offline (cache basic shell; retry queued actions later — future).
 
 ---
 
-## Changelog / Done
-- [x] Repo scaffolded with Next.js
-- [x] Tailwind configured
-- [x] Firebase initialized
-- [x] Auth (Email/PW, Google)
-- [x] Profile bootstrap on login
-- [x] Location capture & storage
-- [x] Listing CRUD + image upload
-- [x] Feed + filters + detail page
-- [x] Chat MVP
-- [x] Trust & safety pages
-- [x] Deployed to Vercel
-- [x] QA + alpha launch
+## Performance & Analytics
+
+- Image optimization via Next Image; lazy load below fold; define sizes.
+- Code split chat and new listing routes; avoid blocking dashboard.
+- Prefetch `/listings/[id]` on card hover/in‑view (desktop) or tap (mobile).
+- GA4: fire basic events if `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` present.
 
 ---
 
-## Notes
-- Keep UI minimal and consistent with initial design direction [[memory:7330410]].
-- Prefer Firestore realtime where it reduces complexity for MVP; avoid premature backend work.
+## A11y & Internationalization
 
+- Labels for inputs, larger hit areas for mobile, focus outlines.
+- Color contrast AA; respect `prefers-reduced-motion`.
+- Copy in English for MVP; structure strings for future i18n.
+
+---
+
+## NOW / NEXT / LATER (UI tasks)
+
+### NOW
+- [ ] Add mobile BottomNav and adapt `layout.tsx` to include it on protected routes
+- [ ] Wire `AuthGate` to protect `/dashboard`, `/listings/new` (and future `/chat/*`)
+- [ ] Implement redirect guard after login/signup and post‑onboarding
+- [ ] Build dashboard feed: search, filter chips, listing cards with skeletons
+- [ ] Implement listing detail layout and CTA; gate chat behind auth
+- [ ] Implement new listing form with validation and image upload
+
+### NEXT
+- [ ] Introduce `/chat` and `/chat/[id]` pages using Firestore realtime
+- [ ] Add profile sheet/page (avatar, name, location, sign out)
+- [ ] Desktop enhancements: left sidebar nav, wider grid
+- [ ] GA4 basic events (view_item_list, view_item, login, sign_up)
+
+### LATER
+- [ ] Favorites and saved searches
+- [ ] Reviews/ratings and producer profile
+- [ ] Notifications (push/email)
+- [ ] Payments (Stripe Connect)
+
+---
+
+## Decision Log
+- 2025-09-11: Mobile‑first with BottomNav; public listing detail; chat gated by auth.
+
+---
+
+## Changelog
+- 2025-09-11: Rewrote `todo.md` with UI plan, auth flow, and prioritized tasks.
 

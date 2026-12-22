@@ -6,6 +6,7 @@ import { geohashFromCoords, saveUserLocation } from "@/features/location";
 
 export default function LocationOnboardingPage() {
   const { user } = useAuth();
+  const router = useRouter();
   const [zip, setZip] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,6 +20,7 @@ export default function LocationOnboardingPage() {
     try {
       await saveUserLocation(user.uid, { zipCode: zip });
       setSuccess(true);
+      router.replace("/dashboard");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to save location";
       setError(message);
@@ -36,6 +38,7 @@ export default function LocationOnboardingPage() {
         const gh = geohashFromCoords(pos.coords.latitude, pos.coords.longitude);
         await saveUserLocation(user.uid, { geohash: gh });
         setSuccess(true);
+        router.replace("/dashboard");
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to save geolocation";
         setError(message);

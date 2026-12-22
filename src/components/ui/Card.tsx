@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 
 export function Card({ children, className }: PropsWithChildren<{ className?: string }>) {
   return (
-    <div className={cn("rounded-2xl border border-black/10 bg-white/50 dark:bg-white/5 backdrop-blur-md shadow-sm", className)}>
+    <div className={cn("rounded-2xl border border-black/10 bg-gradient-to-br from-white/60 to-white/40 dark:from-white/10 dark:to-white/5 backdrop-blur-md shadow-sm", className)}>
       {children}
     </div>
   );
